@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PathMind — Breast Pathology AI</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --bg2: #14171c;
+    --bg3: #1c2028;
+    --border: rgba(255,255,255,0.08);
+    --border-med: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --text2: #8b909e;
+    --text3: #565c6e;
+    --accent: #4a9eff;
+    --accent-dim: rgba(74,158,255,0.12);
+    --accent-border: rgba(74,158,255,0.3);
+    --green: #3ecf8e;
+    --green-dim: rgba(62,207,142,0.12);
+    --red: #e05c5c;
+    --red-dim: rgba(224,92,92,0.12);
+    --amber: #f0a946;
+    --amber-dim: rgba(240,169,70,0.12);
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .logo-name {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .logo-dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin-bottom: 2px;
+  }
+  .logo-sub {
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    letter-spacing: 0.06em;
+  }
+  .header-badge {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+  }
+
+  /* API KEY SETUP */
+  .api-bar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 2rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .api-bar label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .api-bar input {
+    flex: 1;
+    max-width: 380px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .api-bar input:focus { outline: none; border-color: var(--accent); }
+  .api-note {
+    font-size: 11px;
+    color: var(--text3);
+    flex: 1;
+  }
+  .api-note a { color: var(--accent); text-decoration: none; }
+  .api-status {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .api-status.set { background: var(--green-dim); color: var(--green); border: 1px solid rgba(62,207,142,0.2); }
+  .api-status.unset { background: var(--red-dim); color: var(--red); border: 1px solid rgba(224,92,92,0.2); }
+
+  /* LAYOUT */
+  .app { display: flex; height: calc(100vh - 56px - 45px); }
+
+  /* SIDEBAR NAV */
+  .sidebar {
+    width: 200px;
+    min-width: 200px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-section {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 0 1.25rem;
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+  .nav-section:first-child { margin-top: 0; }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 1.25rem;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: all 0.12s;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--text); border-left-color: var(--accent); background: var(--accent-dim); }
+  .nav-icon { width: 16px; text-align: center; font-size: 14px; opacity: 0.7; }
+
+  /* MAIN CONTENT */
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem;
+    background: var(--bg);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .panel-title {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .panel-desc {
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 1.75rem;
+  }
+
+  /* FORM ELEMENTS */
+  .field-group {
+    display: grid;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .col-2 { grid-template-columns: 1fr 1fr; }
+  .col-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .col-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 5px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: inherit;
+    transition: border-color 0.12s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--bg3);
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23565c6e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 30px;
+    cursor: pointer;
+  }
+  textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.12s;
+    border: none;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #3a8ee0; }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-full { width: 100%; margin-top: 6px; }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-bottom: 14px;
+  }
+  .card-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* OUTPUT */
+  .output-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-top: 14px;
+    display: none;
+  }
+  .output-box.visible { display: block; }
+  .output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .output-tag {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .copy-btn {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--border-med); }
+  .output-body {
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text);
+    white-space: pre-wrap;
+    font-family: var(--mono);
+  }
+
+  /* SPINNER */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* IHC GRID */
+  .ihc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .ihc-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ihc-marker {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .ihc-card select,
+  .ihc-card input {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* PUBMED */
+  .pub-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .pub-item:last-child { border-bottom: none; }
+  .pub-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.5;
+    margin-bottom: 4px;
+  }
+  .pub-meta {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+  .pub-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .pub-link {
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+    cursor: pointer;
+    font-family: var(--mono);
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .pub-link:hover { text-decoration: underline; }
+  .pub-abstract {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.7;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: none;
+  }
+
+  /* QUICK SEARCH PILLS */
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .pill {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.12s;
+    background: none;
+  }
+  .pill:hover { color: var(--text); border-color: var(--border-med); background: var(--bg2); }
+
+  /* ALERTS */
+  .alert {
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    line-height: 1.6;
+  }
+  .alert-info { background: var(--accent-dim); color: #a8d1ff; border: 1px solid var(--accent-border); }
+  .alert-warn { background: var(--amber-dim); color: #f5c980; border: 1px solid rgba(240,169,70,0.25); }
+
+  /* DIFF PANEL */
+  .diff-findings textarea { min-height: 120px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-med); }
+
+  /* RESPONSIVE */
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .col-2, .col-3, .col-4 { grid-template-columns: 1fr; }
+    .ihc-grid { grid-template-columns: 1fr 1fr; }
+    .api-note { display: none; }
+    .main { padding: 1rem; }
+    .mobile-tabs {
+      display: flex;
+      overflow-x: auto;
+      gap: 6px;
+      padding: 10px 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg2);
+    }
+    .app { flex-direction: column; height: auto; }
+  }
+  @media (min-width: 701px) { .mobile-tabs { display: none; } }
+
+  .mobile-tab {
+    font-size: 12px;
+    font-family: var(--mono);
+    white-space: nowrap;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 5px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+  .mobile-tab.active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-border); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <span class="logo-name">PathMind</span>
+    <span class="logo-sub">Breast Pathology AI · v1.0</span>
+  </div>
+  <span class="header-badge">Scripps / Phase 1</span>
+</div>
+
+<div class="api-bar">
+  <label>Anthropic API Key</label>
+  <input type="password" id="api-key" placeholder="sk-ant-..." oninput="updateApiStatus()" />
+  <span class="api-status unset" id="api-status">not set</span>
+  <span class="api-note">Key stored in-browser only. Never transmitted except directly to api.anthropic.com. &nbsp;<a href="https://console.anthropic.com/settings/keys" target="_blank">Get a key →</a></span>
+</div>
+
+<!-- Mobile tab bar -->
+<div class="mobile-tabs">
+  <button class="mobile-tab active" onclick="switchPanel('report')">Report</button>
+  <button class="mobile-tab" onclick="switchPanel('ihc')">IHC</button>
+  <button class="mobile-tab" onclick="switchPanel('diff')">Differential</button>
+  <button class="mobile-tab" onclick="switchPanel('lit')">Literature</button>
+  <button class="mobile-tab" onclick="switchPanel('board')">Tumor Board</button>
+</div>
+
+<div class="app">
+  <nav class="sidebar">
+    <div class="nav-section">AI Modules</div>
+    <div class="nav-item active" onclick="switchPanel('report')">
+      <span class="nav-icon">📋</span> CAP Report Drafter
+    </div>
+    <div class="nav-item" onclick="switchPanel('ihc')">
+      <span class="nav-icon">🔬</span> IHC Interpreter
+    </div>
+    <div class="nav-item" onclick="switchPanel('diff')">
+      <span class="nav-icon">🧩</span> Differential Dx
+    </div>
+    <div class="nav-item" onclick="switchPanel('board')">
+      <span class="nav-icon">📊</span> Tumor Board Prep
+    </div>
+    <div class="nav-section">Research</div>
+    <div class="nav-item" onclick="switchPanel('lit')">
+      <span class="nav-icon">📚</span> PubMed Search
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- CAP REPORT -->
+    <div class="panel active" id="panel-report">
+      <div class="panel-title">CAP Synoptic Report Drafter</div>
+      <div class="panel-desc">Input findings → get a structured CAP-protocol report ready to review and sign.</div>
+
+      <div class="card">
+        <div class="card-label">Specimen & Procedure</div>
+        <div class="field-group col-2">
+          <div class="field">
+            <label>Specimen Type</label>
+            <select id="r-specimen">
+              <option>Core needle biopsy</option>
+              <option>Excisional biopsy</option>
+              <option>Lumpectomy</option>
+              <option>Simple mastectomy</option>
+              <option>Modified radical mastectomy</option>
+              <option>Sentinel lymph node biopsy</option>
+              <option>Axillary lymph node dissection</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Laterality</label>
+            <select id="r-lat">
+              <option>Right</option>
+              <option>Left</option>
+              <option>Bilateral</option>
+              <option>Not specified</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Tumor Characteristics</div>
+        <div class="field-group col-3">
+          <div class="field">
+            <label>Tumor Size (cm)</label>
+            <input type="text" id="r-size" placeholder="e.g. 2.3" />
+          </div>
+          <div class="field">
+            <label>Histologic Type</label>
+            <select id="r-histtype">
+              <option>Invasive ductal carcinoma (NST)</option>
+              <option>Invasive lobular carcinoma</option>
+              <option>Ductal carcinoma in situ (DCIS)</option>
+              <option>Mucinous carcinoma</option>
+              <option>Tubular carcinoma</option>
+              <option>Metaplastic carcinoma</option>
+              <option>Medullary pattern carcinoma</option>
+              <option>Papillary carcinoma</option>
+              <option>Mixed ductal/lobular</option>
+              <option>Inflammatory carcinoma</option>
+              <option>Paget disease</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Nottingham Grade</label>
+            <select id="r-grade">
+              <option value="">— select —</option>
+              <option>Grade 1 (3–5 pts) – Well differentiated</option>
+              <option>Grade 2 (6–7 pts) – Moderately differentiated</option>
+              <option>Grade 3 (8–9 pts) – Poorly differentiated</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group col-3">
+          <div class="field">
+            <label>Tubule Formation</label>
+            <select id="r-tubule">
+              <option value="">—</option>
+              <option>Score 1: >75%</option>
+              <option>Score 2: 10–75%</option>
+              <option>Score 3: &lt;10%</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Nuclear Pleomorphism</label>
+            <select id="r-nuc">
+              <option value="">—</option>
+              <option>Score 1: Small, uniform nuclei</option>
+              <option>Score 2: Moderate variation</option>
+              <option>Score 3: Marked variation</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Mitotic Count</label>
+            <select id="r-mitosis">
+              <option value="">—</option>
+              <option>Score 1: 0–5/10 HPF</option>
+              <option>Score 2: 6–10/10 HPF</option>
+              <option>Score 3: >10/10 HPF</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Margins & Nodes</div>
+        <div class="field-group col-2">
+          <div class="field">
+            <label>Margins</label>
+            <select id="r-margins">
+              <option>Not applicable (biopsy)</option>
+              <option>Negative (≥2mm)</option>
+              <option>Close (&lt;2mm) – specify in notes</option>
+              <option>Positive (ink on tumor)</option>
+              <option>Cannot be assessed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Lymph Node Status</label>
+            <select id="r-ln">
+              <option>Not submitted</option>
+              <option>0 positive / nodes examined</option>
+              <option>Positive – macrometastasis (>2mm)</option>
+              <option>Positive – micrometastasis (0.2–2mm)</option>
+              <option>Isolated tumor cells only (&lt;0.2mm)</option>
+              <option>Cannot be assessed</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Additional Findings</div>
+        <div class="field">
+          <label>Morphologic Notes / Additional Pathologic Findings</label>
+          <textarea id="r-notes" placeholder="e.g. Lymphovascular invasion present. DCIS component: high grade, comedo type, ~15% of tumor volume. Perineural invasion absent. Background fibrocystic changes with columnar cell change. Closest margin: posterior, 1.2mm..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="generateReport()" id="r-btn">Generate CAP Synoptic Report</button>
+
+      <div class="output-box" id="r-output">
+        <div class="output-header">
+          <span class="output-tag">CAP synoptic draft — review before signing</span>
+          <button class="copy-btn" onclick="copyOutput('r-body')">Copy</button>
+        </div>
+        <div class="output-body" id="r-body"></div>
+      </div>
+    </div>
+
+    <!-- IHC INTERPRETER -->
+    <div class="panel" id="panel-ihc">
+      <div class="panel-title">IHC Panel Interpreter</div>
+      <div class="panel-desc">Enter staining results → interpretation per ASCO/CAP 2023 guidelines with molecular subtype and reflex recommendations.</div>
+
+      <div class="card">
+        <div class="card-label">Hormone Receptors & Proliferation</div>
+        <div class="ihc-grid">
+          <div class="ihc-card">
+            <div class="ihc-marker">ER</div>
+            <select id="i-er">
+              <option value="">—</option>
+              <option>Positive ≥1%</option>
+              <option>Positive ≥10%</option>
+              <option>Positive ≥50%</option>
+              <option>Positive ≥90%</option>
+              <option>Negative &lt;1%</option>
+            </select>
+            <input type="text" id="i-er-score" placeholder="Allred / H-score" />
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">PR</div>
+            <select id="i-pr">
+              <option value="">—</option>
+              <option>Positive ≥1%</option>
+              <option>Positive ≥10%</option>
+              <option>Positive ≥50%</option>
+              <option>Positive ≥90%</option>
+              <option>Negative &lt;1%</option>
+            </select>
+            <input type="text" id="i-pr-score" placeholder="Allred / H-score" />
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">Ki-67 Index</div>
+            <input type="text" id="i-ki67" placeholder="e.g. 28%" />
+            <div style="font-size:10px;color:var(--text3);line-height:1.4;">Low &lt;14% · Mid 14–30% · High &gt;30%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">HER2 Status</div>
+        <div class="ihc-grid">
+          <div class="ihc-card">
+            <div class="ihc-marker">HER2 IHC Score</div>
+            <select id="i-her2">
+              <option value="">—</option>
+              <option>0 (negative)</option>
+              <option>1+ (negative)</option>
+              <option>2+ (equivocal)</option>
+              <option>3+ (positive)</option>
+            </select>
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">HER2 ISH / FISH</div>
+            <select id="i-fish">
+              <option value="">Not performed</option>
+              <option>Amplified (ratio ≥2.0)</option>
+              <option>Not amplified (ratio &lt;2.0)</option>
+              <option>Equivocal</option>
+            </select>
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">HER2 Copy #</div>
+            <input type="text" id="i-her2-copy" placeholder="e.g. 6.2 signals/cell" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Additional Markers</div>
+        <div class="ihc-grid">
+          <div class="ihc-card">
+            <div class="ihc-marker">p53</div>
+            <select id="i-p53">
+              <option value="">—</option>
+              <option>Wild-type pattern</option>
+              <option>Overexpression (&gt;50%)</option>
+              <option>Null pattern (0%)</option>
+              <option>Cytoplasmic</option>
+            </select>
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">E-cadherin</div>
+            <select id="i-ecad">
+              <option value="">—</option>
+              <option>Intact (ductal pattern)</option>
+              <option>Lost (lobular pattern)</option>
+              <option>Aberrant / reduced</option>
+            </select>
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">PD-L1</div>
+            <select id="i-pdl1">
+              <option value="">—</option>
+              <option>Positive (CPS ≥10)</option>
+              <option>Positive (CPS 1–9)</option>
+              <option>Negative (CPS &lt;1)</option>
+              <option>Not performed</option>
+            </select>
+          </div>
+          <div class="ihc-card">
+            <div class="ihc-marker">AR</div>
+            <input type="text" id="i-ar" placeholder="e.g. 40% positive" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Other Markers</label>
+          <input type="text" id="i-other" placeholder="e.g. CK5/6+, EGFR+, SOX10+, S100+, BRCA1 loss..." />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Clinical Context</div>
+        <div class="field">
+          <textarea id="i-context" placeholder="e.g. 48F, grade 3 IDC, 2.1cm right breast, core needle biopsy. Evaluating for TNBC subtype and treatment eligibility. Prior neoadjuvant chemo?" style="min-height:60px;"></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="interpretIHC()" id="i-btn">Interpret IHC Panel</button>
+
+      <div class="output-box" id="i-output">
+        <div class="output-header">
+          <span class="output-tag">IHC interpretation — ASCO/CAP 2023</span>
+          <button class="copy-btn" onclick="copyOutput('i-body')">Copy</button>
+        </div>
+        <div class="output-body" id="i-body"></div>
+      </div>
+    </div>
+
+    <!-- DIFFERENTIAL -->
+    <div class="panel" id="panel-diff">
+      <div class="panel-title">Differential Diagnosis Engine</div>
+      <div class="panel-desc">Describe the morphology. Get a ranked differential with distinguishing IHC markers for each entity.</div>
+
+      <div class="card">
+        <div class="card-label">Morphologic Description</div>
+        <div class="field-group col-2">
+          <div class="field">
+            <label>Architecture Pattern</label>
+            <select id="d-arch">
+              <option value="">—</option>
+              <option>Solid sheets</option>
+              <option>Glandular / tubular</option>
+              <option>Single file / Indian file</option>
+              <option>Trabecular / nested</option>
+              <option>Papillary</option>
+              <option>Micropapillary</option>
+              <option>Cribriform</option>
+              <option>Comedo</option>
+              <option>Mucinous lakes</option>
+              <option>Spindle cell</option>
+              <option>Squamous differentiation</option>
+              <option>Mixed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Nuclear Features</label>
+            <select id="d-nuc">
+              <option value="">—</option>
+              <option>Bland, low-grade</option>
+              <option>Intermediate grade</option>
+              <option>High grade, pleomorphic</option>
+              <option>Grooved / coffee-bean nuclei</option>
+              <option>Vesicular with prominent nucleoli</option>
+              <option>Hyperchromatic, angulated</option>
+              <option>Monotonous, round-oval</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group col-3">
+          <div class="field">
+            <label>Cytoplasm</label>
+            <select id="d-cyto">
+              <option value="">—</option>
+              <option>Scant</option>
+              <option>Moderate eosinophilic</option>
+              <option>Clear / pale</option>
+              <option>Abundant, pink granular</option>
+              <option>Signet ring / intracytoplasmic mucin</option>
+              <option>Foamy / histiocytoid</option>
+              <option>Basaloid</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Stromal Features</label>
+            <select id="d-stroma">
+              <option value="">—</option>
+              <option>Desmoplastic</option>
+              <option>Mucoid / myxoid</option>
+              <option>Lymphocytic infiltrate (TILs)</option>
+              <option>Fibrotic</option>
+              <option>Minimal stroma</option>
+              <option>Elastosis</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Mitotic Activity</label>
+            <select id="d-mit">
+              <option value="">—</option>
+              <option>Rare (&lt;5/10 HPF)</option>
+              <option>Moderate (5–10/10 HPF)</option>
+              <option>Brisk (&gt;10/10 HPF)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Additional Morphologic Observations</label>
+          <textarea class="diff-findings" id="d-notes" placeholder="e.g. Tumor cells show targetoid pattern around ducts. Central necrosis present. Intracytoplasmic lumina identified. Background shows lobular neoplasia. Any prior IHC results or clinical history relevant to the differential..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="getDifferential()" id="d-btn">Generate Differential Diagnosis</button>
+
+      <div class="output-box" id="d-output">
+        <div class="output-header">
+          <span class="output-tag">Ranked differential with distinguishing IHC</span>
+          <button class="copy-btn" onclick="copyOutput('d-body')">Copy</button>
+        </div>
+        <div class="output-body" id="d-body"></div>
+      </div>
+    </div>
+
+    <!-- TUMOR BOARD PREP -->
+    <div class="panel" id="panel-board">
+      <div class="panel-title">Tumor Board Prep Generator</div>
+      <div class="panel-desc">Paste in path, radiology, molecular, and clinical data. Get a structured MDT presentation summary.</div>
+
+      <div class="card">
+        <div class="card-label">Patient Summary</div>
+        <div class="field-group col-3">
+          <div class="field">
+            <label>Age / Sex</label>
+            <input type="text" id="b-age" placeholder="e.g. 52F" />
+          </div>
+          <div class="field">
+            <label>Clinical Presentation</label>
+            <input type="text" id="b-pres" placeholder="e.g. Palpable right breast mass" />
+          </div>
+          <div class="field">
+            <label>Clinical Stage (if known)</label>
+            <input type="text" id="b-stage" placeholder="e.g. cT2N1M0" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Pathology Findings</div>
+        <div class="field">
+          <textarea id="b-path" placeholder="Paste or summarize pathology report findings: diagnosis, grade, size, margins, nodes, IHC results..."></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Radiology Findings</div>
+        <div class="field">
+          <textarea id="b-rad" placeholder="Paste or summarize imaging findings: mammogram, ultrasound, MRI, PET, CT as relevant..." style="min-height:70px;"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Molecular / Genomic Data</div>
+        <div class="field">
+          <textarea id="b-mol" placeholder="e.g. Oncotype DX RS: 28. Foundation One: PIK3CA H1047R, TP53 mut. MSI-stable. TMB: 4 mut/Mb. BRCA1/2: negative..." style="min-height:70px;"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Treatment History & Clinical Notes</div>
+        <div class="field">
+          <textarea id="b-clinical" placeholder="e.g. NAC with ddAC-T completed. Post-treatment path pending. ECOG PS 1. Relevant comorbidities, prior surgeries, patient preferences..." style="min-height:70px;"></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="genTumorBoard()" id="b-btn">Generate Tumor Board Summary</button>
+
+      <div class="output-box" id="b-output">
+        <div class="output-header">
+          <span class="output-tag">MDT presentation summary</span>
+          <button class="copy-btn" onclick="copyOutput('b-body')">Copy</button>
+        </div>
+        <div class="output-body" id="b-body"></div>
+      </div>
+    </div>
+
+    <!-- LITERATURE SEARCH -->
+    <div class="panel" id="panel-lit">
+      <div class="panel-title">PubMed Literature Search</div>
+      <div class="panel-desc">Live search against PubMed. Filter by date and article type. Load abstracts inline.</div>
+
+      <div class="card">
+        <div class="card-label">Search Parameters</div>
+        <div class="field-group col-2">
+          <div class="field">
+            <label>Query</label>
+            <input type="text" id="l-query" placeholder="e.g. lobular carcinoma HER2 amplification premenopausal" onkeydown="if(event.key==='Enter')searchPubMed()" />
+          </div>
+          <div class="field">
+            <label>Date Range</label>
+            <select id="l-date">
+              <option value="">All years</option>
+              <option value="5">Last 5 years</option>
+              <option value="3">Last 3 years</option>
+              <option value="1">Last year</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group col-3">
+          <div class="field">
+            <label>Article Type</label>
+            <select id="l-type">
+              <option value="">All types</option>
+              <option value="Clinical Trial">Clinical Trial</option>
+              <option value="Meta-Analysis">Meta-Analysis</option>
+              <option value="Review">Review</option>
+              <option value="Case Reports">Case Report</option>
+              <option value="Randomized Controlled Trial">RCT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Results</label>
+            <select id="l-count">
+              <option value="8">8 results</option>
+              <option value="15">15 results</option>
+              <option value="25">25 results</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;">
+            <button class="btn btn-primary" style="width:100%;" onclick="searchPubMed()" id="l-btn">Search PubMed</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pill-row">
+        <span style="font-size:11px;color:var(--text3);font-family:var(--mono);align-self:center;">Quick:</span>
+        <button class="pill" onclick="qs('triple negative breast cancer immunotherapy 2024')">TNBC + immunotherapy</button>
+        <button class="pill" onclick="qs('HER2 low breast cancer trastuzumab deruxtecan')">HER2-low therapy</button>
+        <button class="pill" onclick="qs('invasive lobular carcinoma molecular subtypes')">ILC molecular subtypes</button>
+        <button class="pill" onclick="qs('Ki-67 breast cancer threshold reproducibility pathology')">Ki-67 reproducibility</button>
+        <button class="pill" onclick="qs('breast cancer CAP protocol synoptic reporting')">CAP synoptic reporting</button>
+        <button class="pill" onclick="qs('DCIS upgrade to invasive carcinoma core biopsy')">DCIS upgrade rate</button>
+      </div>
+
+      <div class="output-box" id="l-output">
+        <div class="output-header">
+          <span class="output-tag" id="l-label">PubMed results</span>
+        </div>
+        <div id="l-body"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ---- STATE ----
+let apiKey = '';
+
+function updateApiStatus() {
+  apiKey = document.getElementById('api-key').value.trim();
+  const status = document.getElementById('api-status');
+  if (apiKey.startsWith('sk-ant-') && apiKey.length > 20) {
+    status.textContent = 'key set';
+    status.className = 'api-status set';
+  } else {
+    status.textContent = 'not set';
+    status.className = 'api-status unset';
+  }
+}
+
+// ---- NAVIGATION ----
+function switchPanel(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.mobile-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  const navItems = document.querySelectorAll('.nav-item');
+  const panels = ['report','ihc','diff','board','lit'];
+  const idx = panels.indexOf(name);
+  if (idx > -1 && navItems[idx]) navItems[idx].classList.add('active');
+  const mobileTabs = document.querySelectorAll('.mobile-tab');
+  if (mobileTabs[idx]) mobileTabs[idx].classList.add('active');
+}
+
+// ---- CLAUDE API ----
+async function callClaude(system, user, btnId, label) {
+  if (!apiKey) {
+    alert('Please enter your Anthropic API key at the top of the page.');
+    return null;
+  }
+  const btn = document.getElementById(btnId);
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>&nbsp;' + label;
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: system,
+        messages: [{ role: 'user', content: user }]
+      })
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+    return data.content?.[0]?.text || 'No response.';
+  } catch (e) {
+    return 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+function showOutput(outId, bodyId, text) {
+  const out = document.getElementById(outId);
+  document.getElementById(bodyId).textContent = text;
+  out.classList.add('visible');
+  out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function copyOutput(bodyId) {
+  const text = document.getElementById(bodyId).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btns = document.querySelectorAll('.copy-btn');
+    btns.forEach(b => { if (b.getAttribute('onclick')?.includes(bodyId)) { b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1500); } });
+  });
+}
+
+// ---- CAP REPORT ----
+async function generateReport() {
+  const vals = {
+    specimen: document.getElementById('r-specimen').value,
+    lat: document.getElementById('r-lat').value,
+    size: document.getElementById('r-size').value || 'not specified',
+    hist: document.getElementById('r-histtype').value,
+    grade: document.getElementById('r-grade').value || 'not specified',
+    tubule: document.getElementById('r-tubule').value || 'not scored',
+    nuc: document.getElementById('r-nuc').value || 'not scored',
+    mitosis: document.getElementById('r-mitosis').value || 'not scored',
+    margins: document.getElementById('r-margins').value,
+    ln: document.getElementById('r-ln').value,
+    notes: document.getElementById('r-notes').value || 'None'
+  };
+  const sys = `You are a senior breast pathologist. Generate CAP (College of American Pathologists) protocol-compliant synoptic pathology reports. Use precise pathology terminology. Structure reports with clear labeled sections. Flag clinically significant findings. Note when reflex testing or additional workup is indicated. Be concise and clinically actionable.`;
+  const prompt = `Generate a CAP synoptic breast pathology report draft from these findings:
+
+Specimen: ${vals.specimen}, ${vals.lat}
+Tumor size: ${vals.size} cm
+Histologic type: ${vals.hist}
+Nottingham grade: ${vals.grade}
+  - Tubule formation: ${vals.tubule}
+  - Nuclear pleomorphism: ${vals.nuc}
+  - Mitotic count: ${vals.mitosis}
+Margins: ${vals.margins}
+Lymph nodes: ${vals.ln}
+Additional findings: ${vals.notes}
+
+Format as a structured synoptic report with clearly labeled sections:
+DIAGNOSIS / SPECIMEN / TUMOR CHARACTERISTICS / NOTTINGHAM GRADING SUMMARY / MARGINS / LYMPH NODES / ADDITIONAL FINDINGS / COMMENT
+
+In COMMENT: include pT and pN staging elements, reflex testing recommendations, and any clinically significant flags.`;
+  const result = await callClaude(sys, prompt, 'r-btn', 'Drafting report...');
+  if (result) showOutput('r-output', 'r-body', result);
+}
+
+// ---- IHC INTERPRETER ----
+async function interpretIHC() {
+  const vals = {
+    er: document.getElementById('i-er').value || 'not reported',
+    erS: document.getElementById('i-er-score').value,
+    pr: document.getElementById('i-pr').value || 'not reported',
+    prS: document.getElementById('i-pr-score').value,
+    her2: document.getElementById('i-her2').value || 'not reported',
+    fish: document.getElementById('i-fish').value,
+    her2c: document.getElementById('i-her2-copy').value,
+    ki67: document.getElementById('i-ki67').value || 'not reported',
+    p53: document.getElementById('i-p53').value || 'not reported',
+    ecad: document.getElementById('i-ecad').value || 'not reported',
+    pdl1: document.getElementById('i-pdl1').value || 'not reported',
+    ar: document.getElementById('i-ar').value,
+    other: document.getElementById('i-other').value,
+    context: document.getElementById('i-context').value
+  };
+  const sys = `You are a breast pathologist specializing in IHC interpretation and predictive biomarkers. Apply current ASCO/CAP 2023 guidelines for ER, PR, and HER2 scoring. Apply St. Gallen molecular subtype criteria. Flag borderline cases and discordant results. Be specific about clinical implications and actionable next steps for oncology.`;
+  const prompt = `Interpret this breast IHC panel per ASCO/CAP 2023 guidelines:
+
+ER: ${vals.er}${vals.erS ? ' (' + vals.erS + ')' : ''}
+PR: ${vals.pr}${vals.prS ? ' (' + vals.prS + ')' : ''}
+HER2 IHC: ${vals.her2}
+HER2 ISH/FISH: ${vals.fish}${vals.her2c ? ' · Copy #: ' + vals.her2c : ''}
+Ki-67: ${vals.ki67}
+p53: ${vals.p53}
+E-cadherin: ${vals.ecad}
+PD-L1: ${vals.pdl1}
+${vals.ar ? 'AR: ' + vals.ar : ''}
+${vals.other ? 'Other markers: ' + vals.other : ''}
+${vals.context ? '\nClinical context: ' + vals.context : ''}
+
+Provide interpretation under these labeled sections:
+1. MOLECULAR SUBTYPE — classify per St. Gallen (Luminal A, Luminal B HER2-neg, Luminal B HER2-pos, HER2-enriched, TNBC)
+2. MARKER INTERPRETATION — each marker: result, guideline threshold met/borderline/not met, any quality flags
+3. REFLEX TESTING — what additional testing is indicated and why
+4. TREATMENT IMPLICATIONS — endocrine therapy eligibility, anti-HER2 eligibility, immunotherapy (PD-L1/TNBC), CDK4/6 inhibitor context, PARP inhibitor signals
+5. FLAGS — discordances, unusual patterns, quality concerns, suggested controls
+6. ADDITIONAL IHC — any further markers that would be informative for this case`;
+  const result = await callClaude(sys, prompt, 'i-btn', 'Interpreting panel...');
+  if (result) showOutput('i-output', 'i-body', result);
+}
+
+// ---- DIFFERENTIAL ----
+async function getDifferential() {
+  const vals = {
+    arch: document.getElementById('d-arch').value || 'not specified',
+    nuc: document.getElementById('d-nuc').value || 'not specified',
+    cyto: document.getElementById('d-cyto').value || 'not specified',
+    stroma: document.getElementById('d-stroma').value || 'not specified',
+    mit: document.getElementById('d-mit').value || 'not specified',
+    notes: document.getElementById('d-notes').value || 'none'
+  };
+  const sys = `You are a senior breast pathologist with expertise in diagnostic histopathology. Generate well-reasoned differential diagnoses for breast lesions with specific distinguishing features and IHC recommendations for each entity. Be precise and clinically actionable.`;
+  const prompt = `Generate a ranked differential diagnosis for this breast lesion based on morphologic findings:
+
+Architecture: ${vals.arch}
+Nuclear features: ${vals.nuc}
+Cytoplasm: ${vals.cyto}
+Stromal features: ${vals.stroma}
+Mitotic activity: ${vals.mit}
+Additional observations: ${vals.notes}
+
+For each entity in the differential, provide:
+1. DIAGNOSIS NAME — rank ordered by likelihood
+2. SUPPORTING FEATURES — what from the description fits
+3. AGAINST — what would argue against it
+4. DISTINGUISHING IHC — specific markers and expected results to confirm or exclude
+5. CLINICAL SIGNIFICANCE — if it would change management
+
+End with a RECOMMENDED WORKUP section listing the priority IHC panel.`;
+  const result = await callClaude(sys, prompt, 'd-btn', 'Generating differential...');
+  if (result) showOutput('d-output', 'd-body', result);
+}
+
+// ---- TUMOR BOARD ----
+async function genTumorBoard() {
+  const vals = {
+    age: document.getElementById('b-age').value || 'not specified',
+    pres: document.getElementById('b-pres').value || 'not specified',
+    stage: document.getElementById('b-stage').value || 'not staged',
+    path: document.getElementById('b-path').value || 'not provided',
+    rad: document.getElementById('b-rad').value || 'not provided',
+    mol: document.getElementById('b-mol').value || 'not provided',
+    clinical: document.getElementById('b-clinical').value || 'not provided'
+  };
+  const sys = `You are a senior breast oncology pathologist who prepares concise, high-quality multidisciplinary tumor board (MDT) case summaries. Synthesize pathology, radiology, molecular, and clinical data into a structured presentation that drives treatment decision-making. Be clinically precise and highlight key decision points.`;
+  const prompt = `Prepare a tumor board MDT presentation summary for this breast cancer case:
+
+Patient: ${vals.age}
+Presentation: ${vals.pres}
+Clinical stage: ${vals.stage}
+
+PATHOLOGY:
+${vals.path}
+
+RADIOLOGY:
+${vals.rad}
+
+MOLECULAR / GENOMIC:
+${vals.mol}
+
+CLINICAL / TREATMENT HISTORY:
+${vals.clinical}
+
+Structure the summary with:
+CASE SUMMARY (2–3 sentences, the elevator pitch)
+STAGING SUMMARY — clinical and/or pathologic TNM
+PATHOLOGY HIGHLIGHTS — key pathologic findings and biomarker profile
+IMAGING HIGHLIGHTS — key radiology findings, concordance with pathology
+MOLECULAR PROFILE — genomic/molecular data with clinical relevance
+TREATMENT CONSIDERATIONS — options to discuss, eligibility criteria met, contraindications
+KEY QUESTIONS FOR MDT — 2–4 specific questions or decision points for the board
+RECOMMENDED NEXT STEPS — proposed action items`;
+  const result = await callClaude(sys, prompt, 'b-btn', 'Generating MDT summary...');
+  if (result) showOutput('b-output', 'b-body', result);
+}
+
+// ---- PUBMED ----
+function qs(q) {
+  document.getElementById('l-query').value = q;
+  searchPubMed();
+}
+
+async function searchPubMed() {
+  const btn = document.getElementById('l-btn');
+  const query = document.getElementById('l-query').value.trim();
+  if (!query) return;
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>&nbsp;Searching...';
+
+  const out = document.getElementById('l-output');
+  const body = document.getElementById('l-body');
+  const label = document.getElementById('l-label');
+  out.classList.remove('visible');
+  body.innerHTML = '';
+
+  const count = document.getElementById('l-count').value;
+  const dateFilter = document.getElementById('l-date').value;
+  const typeFilter = document.getElementById('l-type').value;
+
+  let term = encodeURIComponent(query + ' breast cancer');
+  if (dateFilter) {
+    const yr = new Date().getFullYear() - parseInt(dateFilter);
+    term += encodeURIComponent(` AND ${yr}:3000[dp]`);
+  }
+  if (typeFilter) term += encodeURIComponent(` AND ${typeFilter}[pt]`);
+
+  try {
+    const searchResp = await fetch(
+      `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${term}&retmax=${count}&retmode=json&sort=relevance`
+    );
+    const searchData = await searchResp.json();
+    const ids = searchData.esearchresult?.idlist || [];
+
+    if (!ids.length) {
+      body.innerHTML = '<div style="color:var(--text2);font-size:13px;padding:12px 0;">No results found. Try broader search terms.</div>';
+      label.textContent = 'No results';
+      out.classList.add('visible');
+      btn.disabled = false;
+      btn.innerHTML = orig;
+      return;
+    }
+
+    const summResp = await fetch(
+      `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${ids.join(',')}&retmode=json`
+    );
+    const summData = await summResp.json();
+    const results = summData.result;
+
+    label.textContent = `PubMed · ${ids.length} results · "${query}"`;
+    body.innerHTML = '';
+
+    ids.forEach(id => {
+      const art = results[id];
+      if (!art || art.error) return;
+      const title = art.title || 'Untitled';
+      const authors = art.authors?.length
+        ? art.authors.slice(0, 4).map(a => a.name).join(', ') + (art.authors.length > 4 ? ' et al.' : '')
+        : '';
+      const journal = art.fulljournalname || art.source || '';
+      const year = art.pubdate?.split(' ')[0] || '';
+      const pmid = art.uid;
+
+      const div = document.createElement('div');
+      div.className = 'pub-item';
+      div.innerHTML = `
+        <div class="pub-title">${title}</div>
+        <div class="pub-meta">${[authors, journal, year].filter(Boolean).join(' · ')}</div>
+        <div class="pub-actions">
+          <a class="pub-link" href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/" target="_blank">PubMed ↗</a>
+          <button class="pub-link" onclick="toggleAbstract('${pmid}', this)">Load abstract ↓</button>
+        </div>
+        <div class="pub-abstract" id="abs-${pmid}"></div>
+      `;
+      body.appendChild(div);
+    });
+
+    out.classList.add('visible');
+  } catch (e) {
+    body.innerHTML = `<div style="color:var(--red);font-size:13px;padding:12px 0;">PubMed request failed: ${e.message}</div>`;
+    out.classList.add('visible');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = orig;
+}
+
+async function toggleAbstract(pmid, el) {
+  const absDiv = document.getElementById('abs-' + pmid);
+  if (absDiv.style.display === 'block') {
+    absDiv.style.display = 'none';
+    el.textContent = 'Load abstract ↓';
+    return;
+  }
+  const prevText = el.textContent;
+  el.textContent = 'Loading...';
+  try {
+    const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=${pmid}&rettype=abstract&retmode=text`;
+    const r = await fetch(url);
+    const text = await r.text();
+    const lines = text.split('\n');
+    const absStart = lines.findIndex(l => l.trim().toUpperCase().startsWith('ABSTRACT'));
+    let abs = '';
+    if (absStart > -1) {
+      const authStart = lines.findIndex((l, i) => i > absStart && l.trim().startsWith('PMID'));
+      const end = authStart > absStart ? authStart : lines.length;
+      abs = lines.slice(absStart + 1, end).join(' ').replace(/\s+/g, ' ').trim();
+    } else {
+      abs = lines.slice(5, 25).join(' ').replace(/\s+/g, ' ').trim().substring(0, 1000) + '...';
+    }
+    absDiv.textContent = abs || 'Abstract not available for this article.';
+    absDiv.style.display = 'block';
+    el.textContent = 'Hide abstract ↑';
+  } catch {
+    absDiv.textContent = 'Could not load abstract.';
+    absDiv.style.display = 'block';
+    el.textContent = 'Hide ↑';
+  }
+}
+</script>
+</body>
+</html>
