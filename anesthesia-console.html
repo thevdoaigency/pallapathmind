@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anesthesia Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0d;
+    --panel: #13171a;
+    --panel-2: #181d21;
+    --panel-3: #1f262b;
+    --border: #252b30;
+    --border-bright: #3a4148;
+    --text: #e8ecef;
+    --dim: #8a9098;
+    --dimmer: #5a6068;
+    --green: #4ade80;
+    --green-bg: rgba(74, 222, 128, 0.08);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.08);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.08);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, 0.08);
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body {
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(74, 222, 128, 0.035), transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(96, 165, 250, 0.025), transparent 45%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- topbar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 16px;
+    padding: 12px 24px;
+    background: rgba(10, 12, 13, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex; align-items: baseline; gap: 10px;
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .brand .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2.4s ease-in-out infinite;
+    align-self: center;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--green); }
+    50% { opacity: 0.5; box-shadow: 0 0 2px var(--green); }
+  }
+  .brand .name { font-size: 13px; color: var(--text); }
+  .brand .sub { font-size: 11px; color: var(--dim); letter-spacing: 0.18em; text-transform: uppercase; }
+  .topbar .spacer { flex: 1; }
+  .disclaimer {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--amber);
+    border: 1px solid var(--amber);
+    background: var(--amber-bg);
+    padding: 5px 10px;
+    border-radius: 3px;
+  }
+  .clock {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 0.04em;
+  }
+
+  /* ---------- layout ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 49px);
+  }
+  @media (max-width: 980px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- patient panel ---------- */
+  .patient {
+    border-right: 1px solid var(--border);
+    padding: 22px 24px;
+    background: var(--panel);
+    position: sticky; top: 49px; align-self: start;
+    height: calc(100vh - 49px);
+    overflow-y: auto;
+  }
+  @media (max-width: 980px) {
+    .patient { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  .patient h2 {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 5px;
+  }
+  .field input, .field select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 10px;
+    border-radius: 3px;
+    outline: none;
+    transition: border-color 120ms, background 120ms;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--green);
+    background: #0d1012;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .checks { display: flex; flex-direction: column; gap: 7px; }
+  .check {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 12.5px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+  }
+  .check input[type="checkbox"] {
+    appearance: none;
+    width: 14px; height: 14px;
+    border: 1px solid var(--border-bright);
+    background: var(--bg);
+    border-radius: 2px;
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .check input[type="checkbox"]:checked {
+    background: var(--green);
+    border-color: var(--green);
+  }
+  .check input[type="checkbox"]:checked::after {
+    content: ''; position: absolute;
+    left: 3px; top: 0px; width: 4px; height: 8px;
+    border: solid var(--bg);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .sub-section {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .sub-section .sub-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 10px;
+  }
+
+  /* ---------- results ---------- */
+  .results {
+    padding: 22px 24px 60px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+    align-content: start;
+  }
+  @media (max-width: 1280px) { .results { grid-template-columns: 1fr; } }
+  @media (min-width: 1600px) { .results { grid-template-columns: repeat(3, 1fr); } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .card.span2 { grid-column: span 2; }
+  @media (max-width: 1280px) { .card.span2 { grid-column: span 1; } }
+  @media (min-width: 1600px) { .card.span2 { grid-column: span 2; } }
+
+  .card-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  .card-head h3 {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .card-head .tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-left: auto;
+  }
+  .card-body { padding: 14px 16px; }
+
+  /* metric grid */
+  .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .metric { background: var(--panel); padding: 10px 12px; }
+  .metric .lbl { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  .metric .val { font-family: var(--mono); font-size: 19px; font-weight: 500; color: var(--green); margin-top: 3px; letter-spacing: -0.01em; }
+  .metric .unit { font-size: 11px; color: var(--dim); margin-left: 4px; letter-spacing: 0; font-weight: 400; }
+  .metric.warn .val { color: var(--amber); }
+  .metric.danger .val { color: var(--red); }
+
+  /* drug table */
+  table.drugs { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.drugs th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 500;
+    padding: 8px 10px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.drugs th.num, table.drugs td.num { text-align: right; font-family: var(--mono); }
+  table.drugs td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--panel-3);
+    vertical-align: baseline;
+  }
+  table.drugs tr:last-child td { border-bottom: none; }
+  table.drugs tr:hover td { background: var(--panel-2); }
+  table.drugs .drug-name { font-weight: 500; color: var(--text); }
+  table.drugs .basis { font-family: var(--mono); font-size: 10px; color: var(--dimmer); letter-spacing: 0.08em; text-transform: uppercase; display: block; margin-top: 1px; }
+  table.drugs .range { font-family: var(--mono); color: var(--dim); font-size: 11.5px; }
+  table.drugs .dose { font-family: var(--mono); color: var(--green); font-weight: 500; font-size: 13.5px; }
+  table.drugs .dose .u { color: var(--dim); font-size: 10.5px; margin-left: 3px; font-weight: 400; letter-spacing: 0; }
+
+  /* risk scores */
+  .score-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--panel-3);
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-row .score-label { flex: 1; font-size: 12.5px; }
+  .score-row .score-toggle {
+    appearance: none;
+    width: 36px; height: 20px;
+    background: var(--panel-3);
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    transition: background 120ms;
+    flex-shrink: 0;
+  }
+  .score-row .score-toggle::after {
+    content: ''; position: absolute;
+    left: 2px; top: 2px;
+    width: 16px; height: 16px;
+    background: var(--dim);
+    border-radius: 50%;
+    transition: left 140ms, background 120ms;
+  }
+  .score-row .score-toggle:checked { background: var(--green-bg); }
+  .score-row .score-toggle:checked::after { left: 18px; background: var(--green); }
+  .score-row .score-toggle.auto { opacity: 0.7; cursor: default; }
+
+  .score-summary {
+    display: flex; align-items: baseline; gap: 12px;
+    margin-top: 14px; padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .score-summary .score-num {
+    font-family: var(--mono); font-size: 32px; font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--green);
+  }
+  .score-summary .score-num.warn { color: var(--amber); }
+  .score-summary .score-num.danger { color: var(--red); }
+  .score-summary .score-of { font-family: var(--mono); font-size: 14px; color: var(--dim); }
+  .score-summary .score-band {
+    margin-left: auto;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 3px;
+    border: 1px solid var(--green);
+    color: var(--green);
+    background: var(--green-bg);
+  }
+  .score-summary .score-band.warn { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
+  .score-summary .score-band.danger { color: var(--red); border-color: var(--red); background: var(--red-bg); }
+
+  /* MAC table */
+  .mac-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .mac-cell { background: var(--panel); padding: 10px 12px; text-align: center; }
+  .mac-cell .agent { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+  .mac-cell .val { font-family: var(--mono); font-size: 20px; color: var(--green); margin-top: 4px; font-weight: 500; }
+  .mac-cell .unit { font-size: 10px; color: var(--dim); margin-top: 1px; font-family: var(--mono); letter-spacing: 0.06em; }
+
+  /* footnote */
+  .foot {
+    padding: 14px 16px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--dimmer);
+    line-height: 1.6;
+  }
+
+  /* misc */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <span class="name">ANES.CONSOLE</span>
+    <span class="sub">v0.1 / intraop</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="disclaimer">Demo · Verify Independently · Not for Clinical Use</div>
+  <div class="clock" id="clock">--:--:--</div>
+</div>
+
+<div class="grid">
+
+  <!-- PATIENT INPUT -->
+  <aside class="patient">
+    <h2>Patient</h2>
+
+    <div class="row">
+      <div class="field">
+        <label>Age (yr)</label>
+        <input type="number" id="age" value="58" min="0" max="120">
+      </div>
+      <div class="field">
+        <label>Sex</label>
+        <select id="sex">
+          <option value="M">Male</option>
+          <option value="F">Female</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Weight (kg)</label>
+        <input type="number" id="weight" value="84" min="1" step="0.1">
+      </div>
+      <div class="field">
+        <label>Height (cm)</label>
+        <input type="number" id="height" value="178" min="30">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>ASA Class</label>
+        <select id="asa">
+          <option>I</option>
+          <option selected>II</option>
+          <option>III</option>
+          <option>IV</option>
+          <option>V</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Mallampati</label>
+        <select id="mallampati">
+          <option>I</option>
+          <option selected>II</option>
+          <option>III</option>
+          <option>IV</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Neck Circumference (cm)</label>
+      <input type="number" id="neck" value="39" min="20" max="80">
+    </div>
+    <div class="field">
+      <label>Creatinine (mg/dL)</label>
+      <input type="number" id="cr" value="0.9" min="0" step="0.1">
+    </div>
+
+    <div class="sub-section">
+      <div class="sub-title">Comorbidities / History</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="hx-htn"> Hypertension</label>
+        <label class="check"><input type="checkbox" id="hx-ihd"> Ischemic heart disease</label>
+        <label class="check"><input type="checkbox" id="hx-chf"> Heart failure</label>
+        <label class="check"><input type="checkbox" id="hx-cva"> Stroke / TIA</label>
+        <label class="check"><input type="checkbox" id="hx-dm"> Insulin-dep. diabetes</label>
+        <label class="check"><input type="checkbox" id="hx-snore"> Loud snoring</label>
+        <label class="check"><input type="checkbox" id="hx-tired"> Daytime fatigue</label>
+        <label class="check"><input type="checkbox" id="hx-apnea"> Observed apnea</label>
+      </div>
+    </div>
+
+    <div class="sub-section">
+      <div class="sub-title">Surgery</div>
+      <div class="field">
+        <label>High-risk Procedure</label>
+        <select id="highrisk">
+          <option value="0">No</option>
+          <option value="1">Yes (intraperitoneal / intrathoracic / suprainguinal vascular)</option>
+        </select>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RESULTS -->
+  <main class="results">
+
+    <!-- DERIVED METRICS -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Derived Metrics</h3>
+        <span class="tag">live</span>
+      </div>
+      <div class="card-body">
+        <div class="metrics">
+          <div class="metric"><div class="lbl">BMI</div><div class="val" id="m-bmi">—<span class="unit">kg/m²</span></div></div>
+          <div class="metric"><div class="lbl">BSA</div><div class="val" id="m-bsa">—<span class="unit">m²</span></div></div>
+          <div class="metric"><div class="lbl">IBW (Devine)</div><div class="val" id="m-ibw">—<span class="unit">kg</span></div></div>
+          <div class="metric"><div class="lbl">Adjusted BW</div><div class="val" id="m-abw">—<span class="unit">kg</span></div></div>
+          <div class="metric"><div class="lbl">Lean BW</div><div class="val" id="m-lbw">—<span class="unit">kg</span></div></div>
+          <div class="metric"><div class="lbl">eGFR (CKD-EPI)</div><div class="val" id="m-egfr">—<span class="unit">mL/min/1.73m²</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAC -->
+    <div class="card">
+      <div class="card-head">
+        <h3>MAC · Age-Adjusted</h3>
+        <span class="tag" id="mac-age-tag">@ — yr</span>
+      </div>
+      <div class="card-body">
+        <div class="mac-grid">
+          <div class="mac-cell"><div class="agent">Sevo</div><div class="val" id="mac-sevo">—</div><div class="unit">vol%</div></div>
+          <div class="mac-cell"><div class="agent">Iso</div><div class="val" id="mac-iso">—</div><div class="unit">vol%</div></div>
+          <div class="mac-cell"><div class="agent">Des</div><div class="val" id="mac-des">—</div><div class="unit">vol%</div></div>
+          <div class="mac-cell"><div class="agent">N₂O</div><div class="val" id="mac-n2o">—</div><div class="unit">vol%</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INDUCTION -->
+    <div class="card span2">
+      <div class="card-head">
+        <h3>Induction · IV Bolus</h3>
+        <span class="tag">weight-corrected</span>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <table class="drugs">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Range</th>
+              <th class="num">Low</th>
+              <th class="num">Typical</th>
+              <th class="num">High</th>
+            </tr>
+          </thead>
+          <tbody id="induction-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MAINTENANCE -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Maintenance · Infusions</h3>
+        <span class="tag">µg/kg/min · LBW</span>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <table class="drugs">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Range</th>
+              <th class="num">Low</th>
+              <th class="num">High</th>
+            </tr>
+          </thead>
+          <tbody id="maint-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- REVERSAL -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Reversal</h3>
+        <span class="tag">rocuronium / vecuronium</span>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <table class="drugs">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Indication</th>
+              <th class="num">Dose</th>
+            </tr>
+          </thead>
+          <tbody id="reversal-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STOP-BANG -->
+    <div class="card">
+      <div class="card-head">
+        <h3>STOP-BANG · OSA Risk</h3>
+        <span class="tag">auto-fills from inputs</span>
+      </div>
+      <div class="card-body">
+        <div id="stopbang-rows"></div>
+        <div class="score-summary">
+          <span class="score-num" id="sb-score">0</span>
+          <span class="score-of">/ 8</span>
+          <span class="score-band" id="sb-band">LOW</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RCRI -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Revised Cardiac Risk Index</h3>
+        <span class="tag">Lee 1999</span>
+      </div>
+      <div class="card-body">
+        <div id="rcri-rows"></div>
+        <div class="score-summary">
+          <span class="score-num" id="rcri-score">0</span>
+          <span class="score-of" id="rcri-label">· low risk</span>
+          <span class="score-band" id="rcri-band">0.4%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- footer note (full width) -->
+    <div class="card span2">
+      <div class="foot">
+        Dose ranges reference Miller's Anesthesia / Stoelting pharmacology. Sugammadex dosing per package insert.
+        MAC age-adjustment uses Mapleson: MAC<sub>age</sub> = MAC<sub>40</sub> × 10<sup>−0.00269 × (age−40)</sup>.
+        IBW: Devine formula. Adjusted BW = IBW + 0.4(TBW−IBW). LBW: Janmahasatian.
+        eGFR: CKD-EPI 2021 (race-free). RCRI: Lee, Circulation 1999. STOP-BANG: Chung 2008.
+        This is a demonstration interface — confirm every dose against an authoritative source before administration.
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n, d = 1) => {
+    if (!isFinite(n) || n == null) return '—';
+    return Number(n).toFixed(d);
+  };
+  const fmtMg = (n) => {
+    if (n < 1) return n.toFixed(2);
+    if (n < 10) return n.toFixed(1);
+    return Math.round(n).toString();
+  };
+  const fmtMcg = (n) => {
+    if (n < 10) return n.toFixed(1);
+    return Math.round(n).toString();
+  };
+
+  // ---------- formulas ----------
+  const calcIBW = (h_cm, sex) => {
+    const base = sex === 'M' ? 50 : 45.5;
+    return Math.max(0, base + 0.91 * (h_cm - 152.4));
+  };
+  const calcBMI = (w, h_cm) => w / Math.pow(h_cm / 100, 2);
+  const calcBSA = (w, h_cm) => Math.sqrt((w * h_cm) / 3600);  // Mosteller
+  const calcLBW = (w, bmi, sex) => {
+    // Janmahasatian
+    if (sex === 'M') return (9270 * w) / (6680 + 216 * bmi);
+    return (9270 * w) / (8780 + 244 * bmi);
+  };
+  const calcAdjBW = (tbw, ibw) => ibw + 0.4 * Math.max(0, tbw - ibw);
+  const calcMACage = (mac40, age) => mac40 * Math.pow(10, -0.00269 * (age - 40));
+  // CKD-EPI 2021 (race-free)
+  const calcEGFR = (cr, age, sex) => {
+    if (!cr || cr <= 0) return NaN;
+    const k = sex === 'F' ? 0.7 : 0.9;
+    const a = sex === 'F' ? -0.241 : -0.302;
+    const min = Math.min(cr / k, 1);
+    const max = Math.max(cr / k, 1);
+    const sexFactor = sex === 'F' ? 1.012 : 1;
+    return 142 * Math.pow(min, a) * Math.pow(max, -1.200) * Math.pow(0.9938, age) * sexFactor;
+  };
+
+  // ---------- drug catalog ----------
+  // dose ranges in mg/kg unless unit set; basis: TBW/IBW/LBW/ABW
+  const INDUCTION = [
+    { name: 'Propofol',       low: 1.5,  typ: 2.0,   high: 2.5,  unit: 'mg', basis: 'LBW',  note: 'Reduce 25–50% in elderly / hypovolemic' },
+    { name: 'Etomidate',      low: 0.2,  typ: 0.3,   high: 0.3,  unit: 'mg', basis: 'TBW',  note: 'Adrenal suppression with infusion' },
+    { name: 'Ketamine',       low: 1.0,  typ: 1.5,   high: 2.0,  unit: 'mg', basis: 'TBW',  note: 'Avoid in raised ICP / uncontrolled HTN' },
+    { name: 'Midazolam',      low: 0.02, typ: 0.03,  high: 0.04, unit: 'mg', basis: 'TBW',  note: 'Co-induction; reduce in elderly' },
+    { name: 'Fentanyl',       low: 1.0,  typ: 2.0,   high: 3.0,  unit: 'mcg',basis: 'TBW',  note: 'Pre-induction blunting' },
+    { name: 'Sufentanil',     low: 0.1,  typ: 0.3,   high: 0.5,  unit: 'mcg',basis: 'TBW',  note: 'High-dose for cardiac' },
+    { name: 'Rocuronium',     low: 0.6,  typ: 0.9,   high: 1.2,  unit: 'mg', basis: 'IBW',  note: 'RSI dose 1.2 mg/kg' },
+    { name: 'Vecuronium',     low: 0.08, typ: 0.1,   high: 0.1,  unit: 'mg', basis: 'IBW',  note: '' },
+    { name: 'Succinylcholine',low: 1.0,  typ: 1.5,   high: 1.5,  unit: 'mg', basis: 'TBW',  note: 'RSI · check K⁺ / contraindications' },
+    { name: 'Lidocaine IV',   low: 1.0,  typ: 1.5,   high: 1.5,  unit: 'mg', basis: 'TBW',  note: 'Pre-induction to blunt response' },
+  ];
+
+  const MAINTENANCE = [
+    { name: 'Propofol TIVA',   low: 100, high: 200, unit: 'mcg/kg/min', basis: 'LBW' },
+    { name: 'Remifentanil',    low: 0.05,high: 0.2, unit: 'mcg/kg/min', basis: 'LBW' },
+    { name: 'Dexmedetomidine', low: 0.2, high: 0.7, unit: 'mcg/kg/hr',  basis: 'TBW' },
+    { name: 'Ketamine (sub-ψ)',low: 0.1, high: 0.3, unit: 'mg/kg/hr',   basis: 'TBW' },
+    { name: 'Lidocaine',       low: 1.0, high: 2.0, unit: 'mg/kg/hr',   basis: 'IBW' },
+  ];
+
+  const REVERSAL = [
+    { name: 'Sugammadex',   ind: 'Shallow block (TOF T2)',      dose: 2,  unit: 'mg/kg', basis: 'TBW' },
+    { name: 'Sugammadex',   ind: 'Deep block (PTC 1–2)',        dose: 4,  unit: 'mg/kg', basis: 'TBW' },
+    { name: 'Sugammadex',   ind: 'Immediate reversal (1.2 mg/kg roc)', dose: 16, unit: 'mg/kg', basis: 'TBW' },
+    { name: 'Neostigmine',  ind: 'Shallow block, with glyco',   dose: 0.05,unit: 'mg/kg', basis: 'TBW', max: 5 },
+    { name: 'Glycopyrrolate', ind: 'With neostigmine',          dose: 0.01,unit: 'mg/kg', basis: 'TBW', max: 1 },
+  ];
+
+  // ---------- patient state ----------
+  function readPatient() {
+    return {
+      age: +$('age').value || 0,
+      sex: $('sex').value,
+      weight: +$('weight').value || 0,
+      height: +$('height').value || 0,
+      asa: $('asa').value,
+      mallampati: $('mallampati').value,
+      neck: +$('neck').value || 0,
+      cr: +$('cr').value || 0,
+      hxHTN:  $('hx-htn').checked,
+      hxIHD:  $('hx-ihd').checked,
+      hxCHF:  $('hx-chf').checked,
+      hxCVA:  $('hx-cva').checked,
+      hxDM:   $('hx-dm').checked,
+      hxSnore:$('hx-snore').checked,
+      hxTired:$('hx-tired').checked,
+      hxApnea:$('hx-apnea').checked,
+      highRisk: $('highrisk').value === '1',
+    };
+  }
+
+  // ---------- render: derived ----------
+  function renderMetrics(p) {
+    const bmi = calcBMI(p.weight, p.height);
+    const bsa = calcBSA(p.weight, p.height);
+    const ibw = calcIBW(p.height, p.sex);
+    const abw = calcAdjBW(p.weight, ibw);
+    const lbw = calcLBW(p.weight, bmi, p.sex);
+    const egfr = calcEGFR(p.cr, p.age, p.sex);
+
+    $('m-bmi').innerHTML = `${fmt(bmi)}<span class="unit">kg/m²</span>`;
+    $('m-bsa').innerHTML = `${fmt(bsa, 2)}<span class="unit">m²</span>`;
+    $('m-ibw').innerHTML = `${fmt(ibw)}<span class="unit">kg</span>`;
+    $('m-abw').innerHTML = `${fmt(abw)}<span class="unit">kg</span>`;
+    $('m-lbw').innerHTML = `${fmt(lbw)}<span class="unit">kg</span>`;
+    $('m-egfr').innerHTML = `${isFinite(egfr) ? Math.round(egfr) : '—'}<span class="unit">mL/min/1.73m²</span>`;
+
+    // color BMI metric
+    const bmiCell = $('m-bmi').parentElement;
+    bmiCell.classList.remove('warn', 'danger');
+    if (bmi >= 35) bmiCell.classList.add('danger');
+    else if (bmi >= 30) bmiCell.classList.add('warn');
+
+    // color eGFR
+    const eCell = $('m-egfr').parentElement;
+    eCell.classList.remove('warn', 'danger');
+    if (isFinite(egfr) && egfr < 30) eCell.classList.add('danger');
+    else if (isFinite(egfr) && egfr < 60) eCell.classList.add('warn');
+
+    return { bmi, bsa, ibw, abw, lbw, egfr };
+  }
+
+  // weight basis selector
+  function weightFor(basis, weights) {
+    switch (basis) {
+      case 'IBW': return weights.ibw;
+      case 'LBW': return weights.lbw;
+      case 'ABW': return weights.abw;
+      case 'TBW':
+      default: return weights.tbw;
+    }
+  }
+
+  // ---------- render: induction ----------
+  function renderInduction(p, weights) {
+    const tbody = $('induction-tbody');
+    tbody.innerHTML = '';
+    INDUCTION.forEach(d => {
+      const w = weightFor(d.basis, weights);
+      const low = d.low * w, typ = d.typ * w, high = d.high * w;
+      const u = d.unit;
+      const f = u === 'mcg' ? fmtMcg : fmtMg;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div class="drug-name">${d.name}</div>
+          <span class="basis">${d.basis} · ${d.note || ''}</span>
+        </td>
+        <td><span class="range">${d.low}–${d.high} ${u}/kg</span></td>
+        <td class="num"><span class="dose">${f(low)}<span class="u">${u}</span></span></td>
+        <td class="num"><span class="dose">${f(typ)}<span class="u">${u}</span></span></td>
+        <td class="num"><span class="dose">${f(high)}<span class="u">${u}</span></span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- render: maintenance ----------
+  function renderMaintenance(p, weights) {
+    const tbody = $('maint-tbody');
+    tbody.innerHTML = '';
+    MAINTENANCE.forEach(d => {
+      const w = weightFor(d.basis, weights);
+      // rate is per minute or per hour, depends on unit. Doses just show low/high × kg in actual units.
+      const lowAbs = d.low * w, highAbs = d.high * w;
+      // unit display
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div class="drug-name">${d.name}</div>
+          <span class="basis">${d.basis} · ${d.unit}</span>
+        </td>
+        <td><span class="range">${d.low}–${d.high}</span></td>
+        <td class="num"><span class="dose">${fmt(lowAbs, lowAbs < 10 ? 1 : 0)}<span class="u">${d.unit.replace('/kg','')}</span></span></td>
+        <td class="num"><span class="dose">${fmt(highAbs, highAbs < 10 ? 1 : 0)}<span class="u">${d.unit.replace('/kg','')}</span></span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- render: reversal ----------
+  function renderReversal(p, weights) {
+    const tbody = $('reversal-tbody');
+    tbody.innerHTML = '';
+    REVERSAL.forEach(d => {
+      const w = weightFor(d.basis, weights);
+      let abs = d.dose * w;
+      let limited = false;
+      if (d.max && abs > d.max) { abs = d.max; limited = true; }
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div class="drug-name">${d.name}</div>
+          <span class="basis">${d.dose} ${d.unit}${d.max ? ` · max ${d.max} mg` : ''}</span>
+        </td>
+        <td>${d.ind}</td>
+        <td class="num"><span class="dose">${fmt(abs, abs < 10 ? 2 : 1).replace(/\.?0+$/,'')}<span class="u">mg${limited ? ' (capped)' : ''}</span></span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- render: MAC ----------
+  function renderMAC(p) {
+    const macs = {
+      sevo: { mac40: 2.05 },
+      iso:  { mac40: 1.17 },
+      des:  { mac40: 6.6  },
+      n2o:  { mac40: 104  },
+    };
+    $('mac-sevo').textContent = fmt(calcMACage(macs.sevo.mac40, p.age), 2);
+    $('mac-iso').textContent  = fmt(calcMACage(macs.iso.mac40,  p.age), 2);
+    $('mac-des').textContent  = fmt(calcMACage(macs.des.mac40,  p.age), 2);
+    $('mac-n2o').textContent  = fmt(calcMACage(macs.n2o.mac40,  p.age), 0);
+    $('mac-age-tag').textContent = `@ ${p.age} yr`;
+  }
+
+  // ---------- render: STOP-BANG ----------
+  function renderStopBang(p, weights) {
+    const items = [
+      { key: 'S', label: 'Snoring loudly',                     val: p.hxSnore, auto: false },
+      { key: 'T', label: 'Daytime tiredness',                  val: p.hxTired, auto: false },
+      { key: 'O', label: 'Observed apnea',                     val: p.hxApnea, auto: false },
+      { key: 'P', label: 'High blood pressure',                val: p.hxHTN,   auto: false },
+      { key: 'B', label: `BMI > 35 (current ${fmt(weights.bmi)})`, val: weights.bmi > 35, auto: true },
+      { key: 'A', label: `Age > 50 (current ${p.age})`,        val: p.age > 50, auto: true },
+      { key: 'N', label: `Neck circumference > 40 cm (current ${p.neck})`, val: p.neck > 40, auto: true },
+      { key: 'G', label: 'Male sex',                           val: p.sex === 'M', auto: true },
+    ];
+    const host = $('stopbang-rows');
+    host.innerHTML = '';
+    items.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'score-row';
+      row.innerHTML = `
+        <div class="score-label"><b style="font-family:var(--mono);color:var(--dim);margin-right:8px;">${it.key}</b>${it.label}</div>
+        <input type="checkbox" class="score-toggle ${it.auto ? 'auto' : ''}" ${it.val ? 'checked' : ''} ${it.auto ? 'disabled' : ''}>
+      `;
+      host.appendChild(row);
+    });
+    const score = items.reduce((s, i) => s + (i.val ? 1 : 0), 0);
+    $('sb-score').textContent = score;
+    const band = $('sb-band');
+    const scoreEl = $('sb-score');
+    scoreEl.classList.remove('warn', 'danger');
+    band.classList.remove('warn', 'danger');
+    if (score >= 5) { band.textContent = 'HIGH'; band.classList.add('danger'); scoreEl.classList.add('danger'); }
+    else if (score >= 3) { band.textContent = 'INTERMEDIATE'; band.classList.add('warn'); scoreEl.classList.add('warn'); }
+    else { band.textContent = 'LOW'; }
+
+    // wire interactive toggles (only non-auto ones)
+    host.querySelectorAll('input.score-toggle:not(.auto)').forEach((cb, idx) => {
+      cb.addEventListener('change', () => {
+        // index of non-auto items, in order S T O P
+        const nonAutoKeys = ['hx-snore','hx-tired','hx-apnea','hx-htn'];
+        $(nonAutoKeys[idx]).checked = cb.checked;
+        recompute();
+      });
+    });
+  }
+
+  // ---------- render: RCRI ----------
+  function renderRCRI(p) {
+    const items = [
+      { label: 'High-risk surgery',                       val: p.highRisk },
+      { label: 'History of ischemic heart disease',       val: p.hxIHD },
+      { label: 'History of congestive heart failure',     val: p.hxCHF },
+      { label: 'History of cerebrovascular disease',      val: p.hxCVA },
+      { label: 'Insulin-dependent diabetes',              val: p.hxDM },
+      { label: `Creatinine > 2.0 mg/dL (current ${fmt(p.cr,1)})`, val: p.cr > 2.0 },
+    ];
+    const host = $('rcri-rows');
+    host.innerHTML = '';
+    items.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'score-row';
+      row.innerHTML = `
+        <div class="score-label">${it.label}</div>
+        <input type="checkbox" class="score-toggle auto" ${it.val ? 'checked' : ''} disabled>
+      `;
+      host.appendChild(row);
+    });
+    const score = items.reduce((s, i) => s + (i.val ? 1 : 0), 0);
+    $('rcri-score').textContent = score;
+    const riskMap = { 0: '0.4%', 1: '0.9%', 2: '6.6%' };
+    const riskPct = score >= 3 ? '≥11%' : riskMap[score];
+    const label = score === 0 ? '· very low risk' : score === 1 ? '· low risk' : score === 2 ? '· moderate risk' : '· high risk';
+    $('rcri-label').textContent = label;
+    const band = $('rcri-band');
+    const numEl = $('rcri-score');
+    band.classList.remove('warn', 'danger');
+    numEl.classList.remove('warn', 'danger');
+    band.textContent = riskPct;
+    if (score >= 3) { band.classList.add('danger'); numEl.classList.add('danger'); }
+    else if (score === 2) { band.classList.add('warn'); numEl.classList.add('warn'); }
+  }
+
+  // ---------- master recompute ----------
+  function recompute() {
+    const p = readPatient();
+    const m = renderMetrics(p);
+    const weights = { tbw: p.weight, ibw: m.ibw, abw: m.abw, lbw: m.lbw, bmi: m.bmi };
+    renderMAC(p);
+    renderInduction(p, weights);
+    renderMaintenance(p, weights);
+    renderReversal(p, weights);
+    renderStopBang(p, weights);
+    renderRCRI(p);
+  }
+
+  // wire all inputs
+  document.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('input', recompute);
+    el.addEventListener('change', recompute);
+  });
+
+  // clock
+  function tick() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // initial
+  recompute();
+</script>
+
+</body>
+</html>
